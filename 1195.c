@@ -1,75 +1,129 @@
-#define <stdio.h>
-#define <stlib.h>
+/* --------------------------------------------------------------------------
+Disciplina  : Algoritmos e Estruturas de Dados 2026S1
+Nome        : Allyson Kayk de Souza
+Linguagem   : C
+Problema    : https://judge.beecrowd.com/pt/problems/view/1195
+Data        : 14/10/2026
+Objetivo    : Verificar se uma sequência de saída de vagões
+              é possível utilizando uma pilha.
+Dificuldade : Saída e entrada do beecrowd, entendimento do processo dos vagoes.
+Uso de IA   : Interpretação do problema, consulta de linguagem e documentação
+-------------------------------------------------------------------------- */
 
-typedef struct NodoArvore{
-    struct NodoArvore *Pai;
-    int Conteudo;
-    struct NodoArvore *Direita;
-    struct NodoArvore *Esquerda;
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Nodo{
+    int conteudo;
+    struct Nodo *pai;
+    struct Nodo *esq;
+    struct Nodo *dir;
+}Nodo;
+
+Nodo *createTree(){
+
+    Nodo *raiz = (Nodo *)malloc(sizeof(Nodo));
+
+    if(raiz == NULL)return NULL;
+
+    raiz->pai = NULL;
+    raiz->esq = NULL;
+    raiz->dir = NULL;
+
+    return raiz;
 }
 
-NodoArvore *CreateTree(int Conteudo){
-    if(Conteudo < 0)return 0;
+int addToTree(Nodo *raiz, int conteudo){
+    if(raiz == NULL)return 0;
 
-    NodoArvore *Raiz = malloc(sizeof(NodoArvore));
-    if(Raiz == NULL)return 0;
+    Nodo *novo = (Nodo *)malloc(sizeof(Nodo));
+    if(novo == NULL)return 0;
 
-    Raiz->Pai = NULL;
-    Raiz->Direita = NULL;
-    Raiz->Esquerda = NULL;
-    Raiz->Conteudo = Conteudo;
+    novo->conteudo = conteudo;
+    novo->esq = NULL;
+    novo->dir = NULL;
 
-    return Raiz;
-}
-
-int AddNodo(NodoArvore *Arvore, int Conteudo){
-    if(Arvore == NULL || Conteudo < 0)return 0;
-
-    NodoArvore *Novo = malloc(sizeof(NodoArvore));
-    if(Novo == NULL)return 0;
-
-    Novo->Conteudo = Conteudo;
-    Novo->Direita = NULL;
-    Novo->Esquerda = NULL;
+    Nodo *p = raiz;
 
     while(1){
-        if(Arvore->Conteudo >= Conteudo){
-            if(Arvore->Direita == NULL){
-                Arvore->Direita = Novo;
+        if(conteudo >= p->conteudo){
+            raiz = p;
+            p = p->dir;
+
+            if(p == NULL){
+                raiz->dir = novo;
                 break;
             }
-            Arvore = Arvore->Direita;
-        }else{
-            if(Arvore->Esquerda == NULL){
-                Arvore->Esquerda = Novo;
-                break;
-            }
-            Arvore = Arvore->Esquerda;
         }
+        else{
+            raiz = p;
+            p = p->esq;
+
+            if(p == NULL){
+                raiz->esq = novo;
+                break;
+            }
+        }
+
     }
 
-    Novo->Pai = Arvore;
+    novo->pai = raiz;
 
     return 1;
 }
 
+void posfixo(Nodo *raiz){
+    if(raiz == NULL)return;
+    posfixo(raiz->esq);
+    posfixo(raiz->dir);
+    printf(" %d", raiz->conteudo);
+}
 
+void infixo(Nodo *raiz){
+    if(raiz == NULL)return;
+    infixo(raiz->esq);
+    printf(" %d", raiz->conteudo);
+    infixo(raiz->dir);
+}
+
+void prefixo(Nodo *raiz){
+    if(raiz == NULL)return;
+    printf(" %d", raiz->conteudo);
+    prefixo(raiz->esq);
+    prefixo(raiz->dir);
+}
 
 int main(){
-    int QtdCasos, QtdNodos;
-    scanf("%d", &QtdCasos);
 
-    for(int i = 0; i < QtdCasos; i++){
+    int c, n, conteudo;
 
-        scanf("%d", &QtdNodos);
-        if(QtdNodos <= 0) continue;
+    scanf("%d", &c);
 
-        scanf("%d", &Conteudo);
-        NodoArvore *Arvore = CreateTree(Conteudo);
+    for(int i = 0; i < c; i++){
 
-        for(int j = 0; j < QtdNodos - 1; j++){
+        Nodo *raiz = createTree();
+        if(raiz == NULL)return 1;
 
+        scanf("%d", &n);
+
+        for(int j = 0; j < n; j++){
+
+            scanf("%d", &conteudo);
+
+            if(j==0)raiz->conteudo = conteudo;
+            else if(!addToTree(raiz, conteudo))return 1;
         }
+
+        printf("Case %d:\n", i+1);
+        printf("Pre.:");
+        prefixo(raiz);
+        printf("\nIn..:");
+        infixo(raiz);
+        printf("\nPost:");
+        posfixo(raiz);
+        printf("\n\n");
     }
+
     return 0;
 }
+
