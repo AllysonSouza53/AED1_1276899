@@ -3,10 +3,9 @@ Disciplina  : Algoritmos e Estruturas de Dados 2026S1
 Nome        : Allyson Kayk de Souza
 Linguagem   : C
 Problema    : https://judge.beecrowd.com/pt/problems/view/1195
-Data        : 14/10/2026
-Objetivo    : Verificar se uma sequência de saída de vagões
-              é possível utilizando uma pilha.
-Dificuldade : Saída e entrada do beecrowd, entendimento do processo dos vagoes.
+Data        : 05/12/2026
+Objetivo    : Criar arvore e imprimir em formatos pos, pre e infixos
+Dificuldade : Entendimento da saída.
 Uso de IA   : Interpretação do problema, consulta de linguagem e documentação
 -------------------------------------------------------------------------- */
 
