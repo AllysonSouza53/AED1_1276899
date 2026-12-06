@@ -248,6 +248,16 @@ void inFixo(Nodo *raiz){
     3. Identificar a operação solicitada.
     4. Executar a função correspondente.
 */
+
+void freeTree(Nodo *raiz) {
+    if (raiz == NULL) return;
+
+    freeTree(raiz->esq);
+    freeTree(raiz->dir);
+
+    free(raiz);
+}
+
 int main(){
 
     // c armazena o caractere utilizado nas operações.
@@ -319,6 +329,8 @@ int main(){
             printf("\n");
         }
     }
+
+    freeTree(raiz); // Libera a memória alocada para a árvore.
 
     // Encerra a execução do programa.
     return 0;
