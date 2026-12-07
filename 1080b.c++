@@ -2,7 +2,7 @@
 Disciplina  : Algortimo e Estrutura de Dados 2026S1
 Nome        : Allyson Kayk de Souza
 Linguagem   : C++
-Problema    : https://judge.beecrowd.com/pt/problems/view/1383
+Problema    : https://judge.beecrowd.com/pt/problems/view/1080
 Data        : 10/10/2026
 Objetivo    : Encontrar entre 100 valores e a posição do maior e o maior, usando malloc
 Dificuldade : A parte da atualização das variaveis e o uso do malloc em si
