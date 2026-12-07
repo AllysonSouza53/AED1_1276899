@@ -149,7 +149,7 @@ int main(){
         }
 
         // Imprime os componentes conexos e a quantidade total encontrada.
-        printData(cont, v, n, visitados);
+        printData(cont, v, i+1, visitados);
 
     }
 
