@@ -4,359 +4,471 @@ Nome        : Allyson Kayk de Souza
 Linguagem   : C
 Problema    : https://judge.beecrowd.com/pt/problems/view/1610
 Data        : 06/12/2026
-Objetivo    : Implementar um grafo utilizando lista de adjacência e aplicar
-              busca em profundidade (DFS) para identificar ciclos.
-Dificuldade : Entender os conceitos e a lógica que rege o algoritmo.
-Uso de IA   : Interpretação do problema, aprendizado de conceitos, consulta
-              de linguagem e documentação.
--------------------------------------------------------------------------- */
+Objetivo    :Implementar um grafo direcionado utilizando lista de adjacência e aplicar
+             busca em profundidade (DFS) para identificar a existência de ciclos.
+Dificuldades:Compreender a representação de grafos por lista de adjacência,
+             a manipulação de ponteiros em listas encadeadas e a lógica
+             dos estados da DFS na identificação de ciclos.
+Uso de IA :Interpretação do problema, aprendizado dos conceitos de grafos,
+           listas de adjacência, ponteiros, alocação dinâmica, busca em profundidade
+           (DFS), detecção de ciclos e consulta à linguagem C.
+------------------------------------------------------------------------- */
 
 #include <stdio.h>
 #include <stdlib.h>
 
-
 /* --------------------------------------------------------------------------
-   ESTRUTURA DO GRAFO
+   LISTA DE ADJACÊNCIA
 
-   Cada vértice possui uma lista encadeada contendo seus vértices vizinhos.
+   Cada vértice do grafo possui uma lista encadeada contendo seus vizinhos,
+   ou seja, os vértices para os quais existe uma aresta de saída.
 
-   A estrutura No representa uma aresta direcionada:
-   - destino: armazena o índice do vértice de destino.
-   - prox: aponta para o próximo nó da lista de adjacência.
-
-   Dessa forma, cada nó representa uma conexão que sai de um vértice.
+   O vetor do grafo armazenará ponteiros para o primeiro nó de cada lista.
 -------------------------------------------------------------------------- */
 
-typedef struct No {
-    int destino;
-    struct No *prox;
-} No;
+/*
+    Estrutura Nodo:
+
+    Representa um elemento de uma lista de adjacência.
+
+    vertice : armazena o índice do vértice vizinho.
+    seg     : aponta para o próximo nó da lista.
+
+    Exemplo:
+        Se o vértice 0 possui arestas para os vértices 1, 2 e 3,
+        sua lista poderá ser representada assim:
+
+        grafo[0] -> [3] -> [2] -> [1] -> NULL
+*/
+typedef struct Nodo{
+    int vertice;
+    struct Nodo *seg;
+} Nodo;
 
 
-/* --------------------------------------------------------------------------
-   FUNÇÃO: createGraph
+/*
+    createGraph:
 
-   OBJETIVO:
-   Criar o vetor de listas de adjacência que representa o grafo.
+    Cria a estrutura que representa o grafo.
 
-   PARÂMETRO:
-   - N: quantidade de vértices do grafo.
+    Como cada vértice possui uma lista de adjacência, precisamos de um vetor
+    de ponteiros, em que cada posição representa o início de uma lista.
 
-   FUNCIONAMENTO:
-   Aloca dinamicamente um vetor com N posições, sendo cada posição o início
-   de uma lista encadeada.
+    vertices : quantidade de vértices do grafo.
 
-   O calloc inicializa todas as posições com NULL, indicando que inicialmente
-   nenhum vértice possui arestas.
+    calloc:
+        Aloca memória para o vetor e inicializa todas as posições com NULL.
+        Isso significa que, inicialmente, todos os vértices possuem listas
+        vazias.
 
-   RETORNO:
-   - Endereço do vetor de listas, caso a alocação seja bem-sucedida.
-   - NULL, caso ocorra falha na alocação.
--------------------------------------------------------------------------- */
+    Retorno:
+        Ponteiro para o vetor de listas ou NULL caso a alocação falhe.
+*/
+Nodo **createGraph(int vertices){
 
-No **createGraph(int N) {
-    No **grafo = (No **)calloc(N, sizeof(No *));
+    Nodo **graph = (Nodo **)calloc(vertices, sizeof(Nodo *));
 
-    if (grafo == NULL) return NULL;
+    if(graph == NULL)return NULL;
 
-    return grafo;
+    return graph;
 }
 
 
-/* --------------------------------------------------------------------------
-   FUNÇÃO: inserirAresta
+/*
+    addEdge:
 
-   OBJETIVO:
-   Inserir uma aresta direcionada A -> B na lista de adjacência do grafo.
+    Adiciona uma aresta direcionada ao grafo.
 
-   PARÂMETROS:
-   - grafo: vetor de listas de adjacência.
-   - A: vértice de origem.
-   - B: vértice de destino.
+    verticeOrigem : vértice de onde parte a aresta.
+    verticeNovo   : vértice para onde a aresta aponta.
 
-   FUNCIONAMENTO:
-   1. Aloca memória para um novo nó.
-   2. Armazena o destino da aresta no novo nó.
-   3. Faz o novo nó apontar para o primeiro elemento da lista de A.
-   4. Atualiza o início da lista de A para que o novo nó seja seu primeiro
-      elemento.
+    A inserção é feita no início da lista de adjacência da origem.
 
-   Os vértices são convertidos para índices começando em zero, por isso
-   utilizamos A - 1 e B - 1.
+    Exemplo:
+        Antes:
+            grafo[0] -> [2] -> [1] -> NULL
 
-   RETORNO:
-   - 1, caso a inserção seja realizada.
-   - 0, caso ocorra falha na alocação de memória.
--------------------------------------------------------------------------- */
+        Inserindo a aresta 0 -> 3:
 
-int inserirAresta(No **grafo, int A, int B) {
-    No *novo = (No *)malloc(sizeof(No));
+        1. O novo nó recebe o vértice 3.
+        2. O novo nó aponta para o antigo primeiro elemento.
+        3. O vetor passa a apontar para o novo nó.
 
-    if (novo == NULL) return 0;
+        Depois:
+            grafo[0] -> [3] -> [2] -> [1] -> NULL
 
-    novo->destino = B - 1;
+    Retorno:
+        1 se a inserção ocorrer corretamente.
+        0 caso a alocação de memória falhe.
+*/
+int addEdge(Nodo **grafo, int verticeNovo, int verticeOrigem){
 
-    // O novo nó aponta para o antigo primeiro elemento da lista.
-    novo->prox = grafo[A - 1];
+    Nodo *novo = (Nodo *)malloc(sizeof(Nodo));
 
-    // O novo nó passa a ser o primeiro elemento da lista de A.
-    grafo[A - 1] = novo;
+    if(novo == NULL)return 0;
+
+    novo->vertice = verticeNovo;
+
+    /* O novo nó aponta para o antigo início da lista. */
+    novo->seg = grafo[verticeOrigem];
+
+    /* Atualiza o início da lista para o novo nó. */
+    grafo[verticeOrigem] = novo;
 
     return 1;
 }
 
 
-/* --------------------------------------------------------------------------
-   FUNÇÃO: graphBuilder
+/*
+    freeGraph:
 
-   OBJETIVO:
-   Ler as M dependências informadas na entrada e construir o grafo.
+    Libera toda a memória alocada para o grafo.
 
-   PARÂMETROS:
-   - grafo: vetor de listas de adjacência.
-   - M: quantidade de dependências (arestas).
-   - N: quantidade de vértices.
+    Primeiro, percorre cada lista de adjacência, liberando individualmente
+    todos os seus nós.
 
-   FUNCIONAMENTO:
-   Para cada dependência, lê os vértices A e B, representando uma conexão
-   direcionada de A para B.
+    Depois, libera o vetor que armazenava os ponteiros para as listas.
 
-   Após verificar se os índices são válidos, chama inserirAresta para
-   armazenar a conexão na lista de adjacência correspondente.
+    atual : percorre a lista encadeada.
+    aux   : guarda o endereço do nó que será liberado.
 
-   Como o grafo é direcionado, registra somente A -> B, sem criar a
-   conexão inversa B -> A.
+    É importante avançar atual antes de chamar free(aux), pois precisamos
+    acessar o próximo nó antes de liberar a memória do nó atual.
+*/
+void freeGraph(Nodo **grafo, int vertices){
 
-   RETORNO:
-   - 1, caso todas as dependências sejam lidas e armazenadas.
-   - 0, caso ocorra falha na leitura ou na alocação de memória.
--------------------------------------------------------------------------- */
+    if(grafo == NULL)return;
 
-int graphBuilder(No **grafo, int M, int N) {
-    int A, B;
+    for(int i = 0; i < vertices; i++){
 
-    // Percorre todas as M dependências informadas.
-    for (int i = 0; i < M; i++) {
+        Nodo *atual = grafo[i];
 
-        // Lê os vértices de origem e destino.
-        if (scanf("%d %d", &A, &B) != 2) return 0;
+        while(atual != NULL){
 
-        // Verifica se os vértices estão dentro dos limites do grafo.
-        if (A > 0 && B > 0 && A <= N && B <= N) {
+            Nodo *aux = atual;
 
-            // Insere a aresta direcionada A -> B.
-            if (!inserirAresta(grafo, A, B)) return 0;
+            /* Avança para o próximo nó da lista. */
+            atual = atual->seg;
+
+            /* Libera o nó anterior. */
+            free(aux);
         }
+    }
+
+    /* Libera o vetor de listas de adjacência. */
+    free(grafo);
+}
+
+
+/*
+    graphBuider:
+
+    Constrói o grafo a partir das relações fornecidas pela entrada.
+
+    relacoes : quantidade de arestas que serão inseridas.
+
+    Para cada relação A B, existe uma aresta direcionada de A para B.
+
+    Como os vértices da entrada começam em 1, mas os índices dos vetores
+    em C começam em 0, subtraímos 1 de cada vértice.
+
+    Assim:
+        A entrada 1 3 representa a aresta 0 -> 2 no programa.
+
+    A chamada addEdge(grafo, B - 1, A - 1) insere B como vizinho de A.
+
+    Retorno:
+        1 se todas as arestas forem inseridas.
+        0 caso alguma alocação de memória falhe.
+*/
+int graphBuider(Nodo **grafo, int relacoes){
+
+    for(int i = 0; i < relacoes; i++){
+
+        int A, B;
+
+        scanf("%d %d", &A, &B);
+
+        /* Insere a aresta direcionada A -> B. */
+        if(!addEdge(grafo, B - 1, A - 1))
+            return 0;
     }
 
     return 1;
 }
 
 
-/* --------------------------------------------------------------------------
-   FUNÇÃO: DFS (Depth-First Search)
+/*
+    DFS (Depth-First Search):
 
-   OBJETIVO:
-   Percorrer o grafo utilizando busca em profundidade e identificar a
-   existência de ciclos direcionados.
+    Realiza uma busca em profundidade no grafo para identificar ciclos.
 
-   PARÂMETROS:
-   - vertice: vértice que está sendo explorado.
-   - grafo: vetor de listas de adjacência.
-   - estado: vetor que registra a situação de cada vértice durante a busca.
+    vertice : vértice que está sendo explorado.
+    grafo   : lista de adjacência do grafo.
+    estados : vetor que registra a situação de cada vértice.
 
-   ESTADOS DOS VÉRTICES:
-   - 0: vértice ainda não visitado.
-   - 1: vértice atualmente em exploração (presente na pilha de recursão).
-   - 2: vértice cuja exploração já foi concluída.
+    Cada vértice pode assumir três estados:
 
-   FUNCIONAMENTO:
-   1. Marca o vértice atual com estado 1.
-   2. Percorre todos os seus vizinhos utilizando a lista de adjacência.
-   3. Se encontrar um vizinho com estado 1, significa que existe uma aresta
-      apontando para um vértice que ainda está na exploração atual.
-      Isso caracteriza um ciclo direcionado.
-   4. Se encontrar um vizinho com estado 0, inicia uma nova chamada recursiva
-      da DFS para explorá-lo.
-   5. Após explorar todos os vizinhos, marca o vértice atual com estado 2.
+        0 -> Não visitado:
+             O vértice ainda não foi explorado pela DFS.
 
-   RETORNO:
-   - 1, caso seja encontrado um ciclo.
-   - 0, caso não seja encontrado um ciclo durante essa exploração.
--------------------------------------------------------------------------- */
+        1 -> Em processamento:
+             O vértice está sendo explorado e sua chamada ainda está
+             presente na pilha de recursão.
 
-int DFS(int vertice, No **grafo, int *estado) {
+        2 -> Processado:
+             A exploração do vértice e de seus vizinhos foi concluída.
 
-    // Marca o vértice atual como em exploração.
-    estado[vertice] = 1;
+    DETECÇÃO DE CICLOS:
 
-    // Obtém o primeiro nó da lista de adjacência do vértice atual.
-    No *atual = grafo[vertice];
+    Durante a exploração de um vértice, verificamos seus vizinhos.
 
-    // Percorre todos os vizinhos do vértice atual.
-    while (atual != NULL) {
+    Se encontrarmos um vizinho com estado 1, significa que existe uma aresta
+    apontando para um vértice que ainda está sendo explorado.
 
-        // Obtém o índice do vértice de destino da aresta.
-        int destino = atual->destino;
+    Isso caracteriza um ciclo direcionado.
 
-        // Se o destino está em exploração, encontramos um ciclo.
-        if (estado[destino] == 1) {
+    Se o vizinho estiver no estado 0, precisamos explorá-lo recursivamente.
+
+    Se estiver no estado 2, ele já foi completamente processado e não
+    representa, por si só, a existência de um ciclo.
+
+    Retorno:
+        1 se for encontrado um ciclo.
+        0 caso contrário.
+*/
+int DFS(int vertice, Nodo **grafo, int *estados){
+
+    /* Marca o vértice atual como em processamento. */
+    estados[vertice] = 1;
+
+    /*
+        Utilizamos um ponteiro auxiliar para percorrer a lista de adjacência.
+
+        Não devemos modificar grafo[vertice], pois ele guarda o início
+        permanente da lista.
+    */
+    Nodo *atual = grafo[vertice];
+
+    /* Percorre todos os vizinhos do vértice atual. */
+    while(atual != NULL){
+
+        /*
+            Se o vizinho está em processamento, encontramos uma aresta
+            que retorna a um vértice da pilha de recursão.
+
+            Portanto, existe um ciclo direcionado.
+        */
+        if(estados[atual->vertice] == 1)
             return 1;
-        }
 
-        // Se o destino ainda não foi visitado, explora-o recursivamente.
-        if (estado[destino] == 0) {
-            if (DFS(destino, grafo, estado) == 1) {
+        /*
+            Se o vizinho ainda não foi visitado, iniciamos uma nova
+            chamada recursiva da DFS para explorá-lo.
+        */
+        if(estados[atual->vertice] == 0){
+
+            /*
+                Se a chamada recursiva encontrar um ciclo, propagamos
+                o resultado para as chamadas anteriores.
+            */
+            if(DFS(atual->vertice, grafo, estados) == 1)
                 return 1;
-            }
         }
 
-        // Avança para o próximo vizinho da lista de adjacência.
-        atual = atual->prox;
+        /* Avança para o próximo vizinho da lista. */
+        atual = atual->seg;
     }
 
-    // Marca o vértice como totalmente explorado.
-    estado[vertice] = 2;
+    /*
+        Todos os vizinhos foram explorados sem encontrar ciclos.
+
+        Portanto, o vértice atual está completamente processado.
+    */
+    estados[vertice] = 2;
 
     return 0;
 }
 
 
 /* --------------------------------------------------------------------------
-   FUNÇÃO: freeGraph
+   FUNÇÃO PRINCIPAL
 
-   OBJETIVO:
-   Liberar toda a memória alocada dinamicamente para representar o grafo.
-
-   PARÂMETROS:
-   - grafo: vetor de listas de adjacência.
-   - N: quantidade de vértices.
-
-   FUNCIONAMENTO:
-   1. Percorre cada posição do vetor de listas.
-   2. Percorre cada lista encadeada individualmente.
-   3. Guarda temporariamente o endereço do nó atual.
-   4. Avança para o próximo nó antes de liberar a memória do anterior.
-   5. Após liberar todos os nós, libera o próprio vetor de listas.
-
-   Essa função evita que a memória alocada dinamicamente permaneça ocupada
-   após o término do processamento do caso de teste.
+   Lê os casos de teste, constrói os grafos, executa a DFS e apresenta
+   o resultado para cada caso.
 -------------------------------------------------------------------------- */
 
-void freeGraph(No **grafo, int N) {
+int main(){
 
-    // Verifica se o grafo existe antes de tentar liberar sua memória.
-    if (grafo == NULL) return;
+    int T, N, M;
 
-    // Percorre todas as listas de adjacência.
-    for (int i = 0; i < N; i++) {
-
-        No *atual = grafo[i];
-
-        // Percorre e libera todos os nós da lista atual.
-        while (atual != NULL) {
-
-            // Guarda o endereço do nó que será liberado.
-            No *temp = atual;
-
-            // Avança para o próximo nó antes de liberar o atual.
-            atual = atual->prox;
-
-            free(temp);
-        }
-    }
-
-    // Libera o vetor que armazenava os inícios das listas.
-    free(grafo);
-}
-
-
-/* --------------------------------------------------------------------------
-   FUNÇÃO PRINCIPAL: main
-
-   OBJETIVO:
-   Controlar a execução do programa, processando todos os casos de teste,
-   construindo os grafos e verificando a existência de ciclos.
-
-   FUNCIONAMENTO:
-   1. Lê a quantidade T de casos de teste.
-   2. Para cada caso:
-      a) Lê a quantidade N de vértices e M de dependências.
-      b) Cria o grafo utilizando lista de adjacência.
-      c) Aloca e inicializa o vetor de estados.
-      d) Lê as dependências e constrói o grafo.
-      e) Executa a DFS em todos os vértices ainda não visitados.
-      f) Registra se algum ciclo foi encontrado.
-      g) Imprime SIM ou NAO, conforme o resultado.
-      h) Libera a memória utilizada.
-
-   IMPORTANTE:
-   O laço que percorre os vértices garante que a DFS seja iniciada em todos
-   os componentes do grafo, inclusive naqueles que não possuem conexão com
-   os vértices já explorados.
--------------------------------------------------------------------------- */
-
-int main() {
-    int T, M, N;
-
-    // Lê a quantidade de casos de teste.
+    /* Lê a quantidade de casos de teste. */
     scanf("%d", &T);
 
-    // Processa cada caso de teste individualmente.
-    for (int i = 0; i < T; i++) {
+    for(int i = 0; i < T; i++){
 
-        // Lê a quantidade de vértices e de dependências.
+        /* Lê a quantidade de vértices e arestas do caso atual. */
         scanf("%d %d", &N, &M);
 
-        // Cria o grafo com N listas de adjacência.
-        No **grafo = createGraph(N);
+        /* Cria o vetor de listas de adjacência. */
+        Nodo **grafo = createGraph(N);
 
-        if (grafo == NULL) return 1;
+        if(grafo == NULL)return 1;
 
-        // Cria o vetor de estados, inicializando todos os vértices com 0.
+        /*
+            Cria o vetor de estados.
+
+            Como utilizamos calloc, todas as posições começam com 0,
+            indicando que nenhum vértice foi visitado.
+        */
         int *estado = (int *)calloc(N, sizeof(int));
 
-        if (estado == NULL) {
+        if(estado == NULL){
             freeGraph(grafo, N);
             return 1;
         }
 
-        // Lê as dependências e constrói o grafo.
-        if (!graphBuilder(grafo, M, N)) {
+        /* Constrói o grafo utilizando as M relações da entrada. */
+        if(!graphBuider(grafo, M)){
             freeGraph(grafo, N);
             free(estado);
             return 1;
         }
 
-        // Variável que indica se foi encontrado algum ciclo.
-        int ciclo = 0;
+        /*
+            V armazena o resultado da busca:
 
-        // Percorre todos os vértices para garantir a exploração do grafo
-        // inteiro, incluindo componentes desconectados.
-        for (int j = 0; j < N; j++) {
+            0 -> Nenhum ciclo encontrado.
+            1 -> Ciclo encontrado.
+        */
+        int V = 0;
 
-            // Inicia a DFS somente em vértices ainda não visitados.
-            if (estado[j] == 0) {
+        /*
+            Percorre todos os vértices do grafo.
 
-                // Se a DFS encontrar um ciclo, registra o resultado.
-                if (DFS(j, grafo, estado) == 1) {
-                    ciclo = 1;
-                    break;
-                }
+            Essa etapa é necessária porque o grafo pode possuir componentes
+            desconexas, ou seja, regiões sem ligação entre si.
+
+            Portanto, iniciar a DFS apenas no primeiro vértice não garante
+            que todos os ciclos serão encontrados.
+        */
+        for(int j = 0; j < N; j++){
+
+            /* Só inicia uma DFS se o vértice ainda não foi visitado. */
+            if(estado[j] == 0){
+
+                V = DFS(j, grafo, estado);
+
+                /* Interrompe a busca se um ciclo for encontrado. */
+                if(V)break;
             }
         }
 
-        // Imprime o resultado do caso de teste.
-        if (ciclo == 1) {
-            printf("SIM\n");
-        } else {
-            printf("NAO\n");
-        }
+        /* Apresenta o resultado do caso de teste. */
+        V ? printf("SIM\n") : printf("NAO\n");
 
-        // Libera a memória utilizada pelo grafo e pelo vetor de estados.
+        /* Libera a memória utilizada pelo caso atual. */
         freeGraph(grafo, N);
         free(estado);
     }
 
     return 0;
 }
+
+
+/*MATRIZ DE ADJACENCIA
+
+int **createAMatrix(int linhas, int colunas){
+    int **matriz = (int **)calloc(linhas, sizeof(int *));
+    if(matriz == NULL)return NULL;
+
+    for(int i = 0; i < linhas; i++){
+        matriz[i] = (int *)calloc(colunas, sizeof(int));
+        if(matriz[i] == NULL){
+            for(int j = 0; j < i; j++){
+                free(matriz[j]);
+            }
+            free(matriz);
+            return NULL;
+        }
+    }
+
+    return matriz;
+}
+
+void matrixBuider(int e, int **grafo){
+    if(e == 0)return;
+
+    int A, B;
+
+    scanf("%d %d", &A, &B);
+
+    grafo[A-1][B-1] = 1;
+
+    matrixBuider(e-1, grafo);
+}
+
+void freeMatrix(int **matriz, int linhas){
+    if(matriz == NULL)return;
+
+    for(int i = 0; i < linhas; i++){
+        free(matriz[i]);
+    }
+
+    free(matriz);
+}
+
+int DFS(int vertice, int v, int **matriz, int *estados){
+    
+    estados[vertice] = 1;
+
+    for(int i = 0; i < v; i++){
+        if(matriz[vertice][i] == 1){
+            
+            if(estados[i] == 1)return 1;
+
+            if(estados[i] == 0)
+                if(DFS(i, v, matriz, estados) == 1)
+                    return 1;
+        }
+    }
+
+    estados[vertice] = 2;
+
+    return 0;
+}
+
+int main(){
+    int T, N, M;
+
+    scanf("%d", &T);
+
+    for(int i = 0; i < T; i++){
+        scanf("%d %d", &N, &M);
+
+        int **grafo = createAMatrix(N, N);
+        if(grafo == NULL)return 1;
+
+        int *estados = (int *)calloc(N, sizeof(int));
+        if(estados == NULL)return 1;
+
+        matrixBuider(M, grafo);
+
+        int V = 0;
+
+        for(int j = 0; j < N; j++){
+            if(estados[j] == 0){
+                V = (DFS(j, N, grafo, estados)) ? 1 : 0;
+                if(V)break;
+            }
+        }
+
+        V ? printf("SIM\n") : printf("NAO\n");
+
+        freeMatrix(grafo, N);
+        free(estados);
+    }
+
+    return 0;
+}*/
+

@@ -1,11 +1,15 @@
+
 /* --------------------------------------------------------------------------
 Disciplina  : Algoritmos e Estruturas de Dados 2026S1
 Nome        : Allyson Kayk de Souza
 Linguagem   : C
 Problema    : https://judge.beecrowd.com/pt/problems/view/1076
 Data        : 06/12/2026
-Objetivo    : Encontrar o caminho para desenhar um labirinto.
-Dificuldade : Entender a estrutura com nodos;
+Objetivo    : Implementar um grafo utilizando lista de adjacência e aplicar
+              busca em profundidade (DFS) para contabilizar as arestas
+              percorridas a partir de um vértice inicial.
+Dificuldade : Compreender a representação de grafos não direcionados e a
+              contagem das arestas descobertas durante a busca recursiva.
 Uso de IA   : Interpretação do problema, aprendizado de conceitos, consulta
               de linguagem e documentação.
 -------------------------------------------------------------------------- */
@@ -13,365 +17,302 @@ Uso de IA   : Interpretação do problema, aprendizado de conceitos, consulta
 #include <stdio.h>
 #include <stdlib.h>
 
-
 /* --------------------------------------------------------------------------
-   ESTRUTURA DO GRAFO
+   LISTA DE ADJACÊNCIA
 
-   Cada vértice possui uma lista encadeada contendo suas conexões com outros
-   vértices.
-
-   A estrutura No representa uma conexão:
-   - destino: armazena o índice do vértice conectado.
-   - prox: aponta para o próximo nó da lista encadeada.
-
-   Como o grafo é não direcionado, cada conexão entre A e B será armazenada
-   duas vezes:
-   - Na lista de A, apontando para B.
-   - Na lista de B, apontando para A.
+   Estrutura utilizada para representar o grafo por meio de listas
+   encadeadas. Cada vértice possui uma lista contendo seus vizinhos.
 -------------------------------------------------------------------------- */
 
-typedef struct No {
-    int destino;
-    struct No *prox;
-} No;
+/*
+    Estrutura Nodo:
+
+    Representa um elemento de uma lista de adjacência.
+
+    vertice : armazena o índice de um vértice vizinho.
+    seg     : ponteiro para o próximo elemento da lista.
+
+    Cada posição do vetor do grafo aponta para o primeiro nó de sua
+    respectiva lista de adjacência.
+*/
+typedef struct Nodo{
+    int vertice;
+    struct Nodo *seg;
+}Nodo;
 
 
-/* --------------------------------------------------------------------------
-   FUNÇÃO: createGraph
+/*
+    createGraph:
 
-   OBJETIVO:
-   Criar o vetor de listas de adjacência que representa o grafo.
+    Cria o vetor de listas de adjacência.
 
-   PARÂMETRO:
-   - V: quantidade de vértices do grafo.
+    vertices : quantidade de vértices do grafo.
 
-   FUNCIONAMENTO:
-   Aloca dinamicamente um vetor com V posições, sendo cada posição o início
-   de uma lista encadeada.
+    A função calloc aloca memória para o vetor de ponteiros e inicializa
+    todas as posições com NULL, indicando que inicialmente todas as
+    listas de adjacência estão vazias.
 
-   O calloc inicializa todas as posições com NULL, indicando que inicialmente
-   nenhum vértice possui conexões armazenadas.
-
-   RETORNO:
-   - Endereço do vetor de listas, caso a alocação seja bem-sucedida.
-   - NULL, caso ocorra falha na alocação de memória.
--------------------------------------------------------------------------- */
-
-No **createGraph(int V) {
-    No **grafo = calloc(V, sizeof(No *));
-
-    if (grafo == NULL) return NULL;
+    Retorno:
+        Ponteiro para o vetor de listas ou NULL caso a alocação falhe.
+*/
+Nodo **createGraph(int vertices){
+    Nodo **grafo = (Nodo **)calloc(vertices, sizeof(Nodo *));
+    if(grafo == NULL)return NULL;
 
     return grafo;
 }
 
 
-/* --------------------------------------------------------------------------
-   FUNÇÃO: inserirDirecionada
+/*
+    addEdge:
 
-   OBJETIVO:
-   Inserir uma conexão direcionada entre dois vértices na lista de adjacência.
+    Adiciona uma aresta ao grafo, inserindo um novo nó na lista de
+    adjacência do vértice de origem.
 
-   PARÂMETROS:
-   - grafo: vetor de listas de adjacência.
-   - origem: vértice de origem da conexão.
-   - destino: vértice para o qual a conexão aponta.
+    verticeOrigem : vértice de onde parte a ligação.
+    verticeNovo   : vértice conectado à origem.
 
-   FUNCIONAMENTO:
-   1. Aloca memória para um novo nó.
-   2. Armazena o vértice de destino no novo nó.
-   3. Faz o novo nó apontar para o primeiro elemento da lista da origem.
-   4. Atualiza o início da lista para que o novo nó seja seu primeiro elemento.
+    A inserção ocorre no início da lista:
 
-   RETORNO:
-   - 1, caso a inserção seja realizada.
-   - 0, caso ocorra falha na alocação de memória.
+    1. Aloca memória para um novo nó.
+    2. Armazena nele o vértice vizinho.
+    3. Faz o novo nó apontar para o antigo primeiro elemento.
+    4. Atualiza o início da lista para o novo nó.
 
-   OBSERVAÇÃO:
-   Esta função insere somente uma direção da conexão. A função inserirAresta
-   será responsável por realizar a inserção nas duas direções.
--------------------------------------------------------------------------- */
+    Retorno:
+        1 se a inserção ocorrer corretamente.
+        0 caso a alocação de memória falhe.
+*/
+int addEdge(Nodo **grafo, int verticeOrigem, int verticeNovo){
+    Nodo *novo = (Nodo *)malloc(sizeof(Nodo));
+    if(novo == NULL)return 0;
 
-int inserirDirecionada(No **grafo, int origem, int destino) {
-    No *novo = malloc(sizeof(No));
+    novo->vertice = verticeNovo;
 
-    if (novo == NULL) return 0;
+    /* Conecta o novo nó ao início atual da lista. */
+    novo->seg = grafo[verticeOrigem];
 
-    novo->destino = destino;
-    novo->prox = grafo[origem];
-    grafo[origem] = novo;
+    /* Atualiza o início da lista de adjacência. */
+    grafo[verticeOrigem] = novo;
 
     return 1;
 }
 
 
-/* --------------------------------------------------------------------------
-   FUNÇÃO: inserirAresta
+/*
+    graphBuider:
 
-   OBJETIVO:
-   Inserir uma aresta não direcionada entre os vértices A e B.
+    Constrói o grafo a partir das arestas fornecidas pela entrada.
 
-   PARÂMETROS:
-   - grafo: vetor de listas de adjacência.
-   - A: primeiro vértice da conexão.
-   - B: segundo vértice da conexão.
+    arestas : quantidade de ligações existentes no grafo.
 
-   FUNCIONAMENTO:
-   Como o grafo é não direcionado, uma conexão entre A e B permite percorrer
-   tanto de A para B quanto de B para A.
+    X e Y representam dois vértices conectados.
 
-   Para representar esse comportamento, são realizadas duas inserções:
-   1. A -> B.
-   2. B -> A.
+    Como o grafo é não direcionado, uma ligação entre X e Y pode ser
+    percorrida nos dois sentidos.
 
-   RETORNO:
-   - 1, caso as duas inserções sejam realizadas.
-   - 0, caso alguma inserção falhe por falta de memória.
--------------------------------------------------------------------------- */
+    Por isso, cada aresta é inserida duas vezes:
 
-int inserirAresta(No **grafo, int A, int B) {
+        X -> Y
+        Y -> X
 
-    // Insere a conexão de A para B.
-    if (!inserirDirecionada(grafo, A, B)) return 0;
-
-    // Insere a conexão de B para A.
-    if (!inserirDirecionada(grafo, B, A)) return 0;
-
-    return 1;
-}
-
-
-/* --------------------------------------------------------------------------
-   FUNÇÃO: graphBuilder
-
-   OBJETIVO:
-   Ler as A conexões informadas na entrada e construir o grafo.
-
-   PARÂMETROS:
-   - grafo: vetor de listas de adjacência.
-   - A: quantidade de conexões informadas.
-
-   FUNCIONAMENTO:
-   1. Percorre as A conexões utilizando um laço de repetição.
-   2. Lê os vértices X e Y de cada conexão.
-   3. Chama inserirAresta para armazenar a conexão nas duas direções.
-
-   RETORNO:
-   - 1, caso todas as conexões sejam lidas e armazenadas.
-   - 0, caso ocorra falha na leitura ou na alocação de memória.
--------------------------------------------------------------------------- */
-
-int graphBuilder(No **grafo, int A) {
+    Retorno:
+        1 se todas as inserções forem realizadas.
+        0 caso alguma alocação de memória falhe.
+*/
+int graphBuider(Nodo **grafo, int arestas){
     int X, Y;
 
-    for (int i = 0; i < A; i++) {
+    for(int i = 0; i < arestas; i++){
 
-        // Lê os dois vértices que formam a conexão.
-        if (scanf("%d %d", &X, &Y) != 2) return 0;
+        scanf("%d %d", &X, &Y);
 
-        // Insere a conexão não direcionada no grafo.
-        if (!inserirAresta(grafo, X, Y)) return 0;
+        /* Insere a ligação de X para Y. */
+        if(!addEdge(grafo, X, Y))return 0;
+
+        /* Insere a mesma ligação no sentido contrário. */
+        if(!addEdge(grafo, Y, X))return 0;
     }
 
     return 1;
 }
 
 
-/* --------------------------------------------------------------------------
-   FUNÇÃO: DFS (Depth-First Search)
+/*
+    freeGraph:
 
-   OBJETIVO:
-   Percorrer o grafo utilizando busca em profundidade e contar quantas
-   arestas distintas são utilizadas para alcançar os vértices a partir
-   do vértice inicial.
+    Libera toda a memória alocada para o grafo.
 
-   PARÂMETROS:
-   - vertice: vértice que está sendo explorado.
-   - grafo: vetor de listas de adjacência.
-   - visitado: vetor que registra quais vértices já foram visitados.
-   - arestas: ponteiro para a variável que armazena a quantidade de
-     arestas percorridas.
+    Primeiro, percorre cada lista de adjacência, liberando individualmente
+    seus nós.
 
-   FUNCIONAMENTO:
-   1. Marca o vértice atual como visitado.
-   2. Obtém o primeiro elemento da lista de adjacência do vértice.
-   3. Percorre todos os seus vizinhos.
-   4. Verifica se cada vizinho ainda não foi visitado.
-   5. Caso não tenha sido visitado:
-      a) Incrementa a quantidade de arestas percorridas.
-      b) Chama recursivamente a DFS para explorar o vizinho.
-   6. Continua até percorrer todos os vizinhos alcançáveis.
+    atual : percorre os elementos da lista.
+    aux   : guarda temporariamente o endereço do nó que será liberado.
 
-   IMPORTANTE:
-   A condição visitado[destino] == 0 impede que um vértice já explorado
-   seja visitado novamente.
+    É necessário avançar atual antes de liberar aux, pois precisamos
+    preservar o acesso ao próximo elemento da lista.
 
-   Como cada aresta não direcionada foi armazenada nas duas listas
-   correspondentes, essa verificação evita contar novamente uma conexão
-   quando a DFS encontra o caminho de retorno.
+    Depois de liberar todas as listas, libera o próprio vetor do grafo.
 
-   RETORNO:
-   A função não possui retorno. A quantidade de arestas é atualizada
-   diretamente por meio do ponteiro arestas.
--------------------------------------------------------------------------- */
+    Retorno:
+        1 se a estrutura for liberada.
+        0 caso o ponteiro do grafo seja NULL.
+*/
+int freeGraph(Nodo **grafo, int vertices){
+    if(grafo == NULL)return 0;
 
-void DFS(int vertice, No **grafo, int *visitado, int *arestas) {
+    for(int i = 0; i < vertices; i++){
 
-    // Marca o vértice atual como visitado.
-    visitado[vertice] = 1;
+        Nodo *atual = grafo[i];
 
-    // Obtém o primeiro nó da lista de adjacência do vértice atual.
-    No *atual = grafo[vertice];
-
-    // Percorre todos os vizinhos do vértice atual.
-    while (atual != NULL) {
-
-        // Obtém o índice do vértice conectado.
-        int destino = atual->destino;
-
-        // Verifica se o vértice de destino ainda não foi visitado.
-        if (visitado[destino] == 0) {
-
-            // Conta a conexão utilizada para alcançar o novo vértice.
-            (*arestas)++;
-
-            // Continua a exploração em profundidade a partir do destino.
-            DFS(destino, grafo, visitado, arestas);
-        }
-
-        // Avança para o próximo nó da lista de adjacência.
-        atual = atual->prox;
-    }
-}
-
-
-/* --------------------------------------------------------------------------
-   FUNÇÃO: freeGraph
-
-   OBJETIVO:
-   Liberar toda a memória alocada dinamicamente para representar o grafo.
-
-   PARÂMETROS:
-   - grafo: vetor de listas de adjacência.
-   - V: quantidade de vértices.
-
-   FUNCIONAMENTO:
-   1. Percorre todas as posições do vetor de listas.
-   2. Percorre cada lista encadeada individualmente.
-   3. Guarda temporariamente o endereço do nó atual.
-   4. Avança para o próximo nó.
-   5. Libera a memória do nó anterior.
-   6. Após liberar todos os nós, libera o próprio vetor de listas.
-
-   A variável temp permite liberar o nó atual sem perder o acesso ao
-   próximo elemento da lista.
--------------------------------------------------------------------------- */
-
-void freeGraph(No **grafo, int V) {
-
-    // Verifica se o grafo existe antes de liberar sua memória.
-    if (grafo == NULL) return;
-
-    // Percorre todas as listas de adjacência.
-    for (int i = 0; i < V; i++) {
-
-        No *atual = grafo[i];
-
-        // Percorre e libera todos os nós da lista atual.
-        while (atual != NULL) {
-
-            // Guarda o endereço do nó que será liberado.
-            No *temp = atual;
-
-            // Avança para o próximo nó antes de liberar o atual.
-            atual = atual->prox;
-
-            free(temp);
+        while(atual != NULL){
+            Nodo *aux = atual;
+            atual = atual->seg;
+            free(aux);
         }
     }
 
-    // Libera o vetor que armazenava os inícios das listas.
     free(grafo);
+    return 1;
+}
+
+
+/*
+    DFS (Depth-First Search):
+
+    Realiza uma busca em profundidade no grafo, contabilizando quantas
+    arestas distintas são descobertas a partir do vértice inicial.
+
+    grafo   : lista de adjacência do grafo.
+    vertice : vértice que está sendo explorado.
+    estados : vetor que registra a situação de cada vértice.
+
+    ESTADOS DOS VÉRTICES:
+
+        0 -> Não visitado:
+             O vértice ainda não foi explorado.
+
+        1 -> Em processamento:
+             O vértice está sendo explorado pela DFS.
+
+        2 -> Processado:
+             A exploração do vértice foi concluída.
+
+    CONTAGEM:
+
+    A variável cont armazena a quantidade de arestas descobertas durante
+    a exploração do vértice atual e de seus descendentes.
+
+    Quando encontramos um vizinho com estado 0, significa que ainda não
+    chegamos a ele.
+
+    Nesse caso:
+        1. Contamos uma nova aresta, somando 1.
+        2. Chamamos recursivamente a DFS para explorar o vizinho.
+        3. Somamos também as arestas descobertas pela chamada recursiva.
+
+    A condição estado == 0 impede que uma ligação já percorrida seja
+    contabilizada novamente no sentido contrário.
+
+    Como o grafo não possui ciclos, as arestas descobertas pela DFS
+    formam uma árvore de busca.
+
+    Retorno:
+        Quantidade de arestas distintas descobertas a partir do vértice.
+*/
+int DFS(Nodo **grafo, int vertice, int *estados){
+    int cont = 0;
+
+    /* Marca o vértice atual como em processamento. */
+    estados[vertice] = 1;
+
+    /* Ponteiro auxiliar para percorrer a lista de vizinhos. */
+    Nodo *atual = grafo[vertice];
+
+    while(atual != NULL){
+
+        /*
+            Se o vizinho ainda não foi visitado, encontramos uma nova
+            aresta da árvore de busca.
+
+            Somamos 1 pela nova aresta e adicionamos o resultado da
+            exploração recursiva do vizinho.
+        */
+        if(estados[atual->vertice] == 0)
+                cont += 1 + DFS(grafo, atual->vertice, estados);
+
+        /* Avança para o próximo vizinho. */
+        atual = atual->seg;
+    }
+
+    /* Marca o vértice como completamente processado. */
+    estados[vertice] = 2;
+
+    /* Retorna a quantidade de arestas descobertas. */
+    return cont;
 }
 
 
 /* --------------------------------------------------------------------------
-   FUNÇÃO PRINCIPAL: main
+   FUNÇÃO PRINCIPAL
 
-   OBJETIVO:
-   Controlar a execução do programa, processando todos os casos de teste,
-   construindo os grafos e calculando a quantidade de movimentos necessários.
-
-   FUNCIONAMENTO:
-   1. Lê a quantidade T de casos de teste.
-   2. Para cada caso:
-      a) Lê o vértice inicial.
-      b) Lê a quantidade V de vértices e A de conexões.
-      c) Cria o grafo utilizando lista de adjacência.
-      d) Aloca e inicializa o vetor de vértices visitados.
-      e) Lê as conexões e constrói o grafo.
-      f) Inicia a DFS a partir do vértice informado.
-      g) Obtém a quantidade de arestas percorridas.
-      h) Multiplica essa quantidade por dois para considerar a ida e a volta.
-      i) Imprime o resultado.
-      j) Libera a memória utilizada.
-
-   IMPORTANTE:
-   A DFS parte exclusivamente do vértice inicial informado. Portanto, são
-   contabilizadas somente as conexões alcançáveis a partir dele.
-
-   Como o labirinto não possui ciclos, cada nova visita a um vértice
-   representa a descoberta de uma nova aresta da árvore de busca.
+   Lê os casos de teste, constrói os grafos, executa a DFS a partir do
+   vértice inicial informado e calcula a quantidade de movimentos.
 -------------------------------------------------------------------------- */
 
-int main() {
-    int T, inicio, V, A;
+int main(){
+    int T, N, V, A;
 
-    // Lê a quantidade de casos de teste.
+    /* Lê a quantidade de casos de teste. */
     scanf("%d", &T);
 
-    // Processa cada caso de teste individualmente.
-    for (int i = 0; i < T; i++) {
+    for(int i = 0; i < T; i++){
 
-        // Lê o vértice inicial da exploração.
-        scanf("%d", &inicio);
+        /* Lê o vértice inicial do percurso. */
+        scanf("%d", &N);
 
-        // Lê a quantidade de vértices e de conexões.
+        /* Lê a quantidade de vértices e de arestas. */
         scanf("%d %d", &V, &A);
 
-        // Cria o grafo com V listas de adjacência.
-        No **grafo = createGraph(V);
+        /* Cria o grafo com V vértices. */
+        Nodo **grafo = createGraph(V);
 
-        if (grafo == NULL) return 1;
+        /* Cria o vetor de estados, inicialmente preenchido com zeros. */
+        int *estados = (int *)calloc(V, sizeof(int));
 
-        // Cria o vetor de vértices visitados, inicializando todos com 0.
-        int *visitado = calloc(V, sizeof(int));
-
-        if (visitado == NULL) {
+        /* Verifica se as alocações de memória foram realizadas. */
+        if(grafo == NULL || estados == NULL){
             freeGraph(grafo, V);
+            free(estados);
             return 1;
         }
 
-        // Lê as conexões e constrói o grafo.
-        if (!graphBuilder(grafo, A)) {
-            freeGraph(grafo, V);
-            free(visitado);
-            return 1;
-        }
+        /* Constrói o grafo a partir das A arestas da entrada. */
+        if(!graphBuider(grafo, A))return 1;
 
-        // Armazena a quantidade de arestas percorridas pela DFS.
-        int arestas = 0;
+        /* Inicializa o contador de arestas descobertas. */
+        int cont = 0;
 
-        // Inicia a busca em profundidade a partir do vértice inicial.
-        DFS(inicio, grafo, visitado, &arestas);
+        /*
+            Inicia a busca em profundidade a partir do vértice N.
 
-        // Cada segmento precisa ser percorrido na ida e na volta.
-        // Por isso, multiplicamos a quantidade de arestas por dois.
-        printf("%d\n", arestas * 2);
+            A DFS retorna a quantidade de arestas distintas encontradas
+            durante a exploração da componente alcançável a partir dele.
+        */
+        cont = DFS(grafo, N, estados);
 
-        // Libera a memória utilizada pelo grafo e pelo vetor de visitados.
+        /*
+            Cada aresta descoberta precisa ser percorrida duas vezes:
+            uma para alcançar o vértice vizinho e outra para retornar.
+
+            Portanto, a quantidade total de movimentos é o dobro
+            da quantidade de arestas descobertas.
+        */
+        printf("%d\n", cont * 2);
+
+        /* Libera a memória utilizada pelo caso de teste atual. */
         freeGraph(grafo, V);
-        free(visitado);
+        free(estados);
     }
 
     return 0;
